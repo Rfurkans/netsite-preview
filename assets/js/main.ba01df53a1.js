@@ -110,12 +110,19 @@
     let timer = null;
     let paused = reduceMotion.matches;
 
+    // Yalnızca ilk görsel sayfayla yüklenir; diğerleri sırası gelmeden hemen önce (data-src → src)
+    const hydrate = (img) => {
+      if (!img || !img.dataset.src) return;
+      img.srcset = img.dataset.srcset;
+      img.src = img.dataset.src;
+      delete img.dataset.src;
+      delete img.dataset.srcset;
+    };
     const show = (i) => {
       index = (i + slides.length) % slides.length;
-      slides.forEach((s, n) => {
-        s.classList.toggle('is-active', n === index);
-        if (n === index) s.removeAttribute('loading');
-      });
+      hydrate(slides[index]);
+      slides.forEach((s, n) => s.classList.toggle('is-active', n === index));
+      if (!paused) hydrate(slides[(index + 1) % slides.length]);
       dots.forEach((d, n) => {
         d.classList.toggle('is-active', n === index);
         d.setAttribute('aria-pressed', String(n === index));
@@ -139,6 +146,8 @@
     reduceMotion.addEventListener('change', (e) => { paused = e.matches; syncPause(); start(); });
     syncPause();
     start();
+    // ikinci görseli ilk geçişten önce, sayfa yüklendikten sonra hazırla
+    window.addEventListener('load', () => setTimeout(() => { if (!paused) hydrate(slides[1]); }, 4000), { once: true });
   }
 
   /* ---------- Hizmetler: patch panel sekmeleri ---------- */
