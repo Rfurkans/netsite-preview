@@ -183,6 +183,60 @@
     placeCable();
   }
 
+  /* ---------- Form sayfaları: istemci tarafı doğrulama ----------
+     ARKA UÇ henüz bağlı değil: geçerli form gönderilmez, kullanıcıya alternatif iletişim yolu gösterilir.
+     Bağlanınca submit içinde fetch(form.action, { method: 'POST', body: new FormData(form) }) kullanılır
+     (CSP form-action / connect-src ve nginx yöntem kuralı da güncellenmeli: docs/FORMLAR.md). */
+  $$('form[data-form]').forEach((form) => {
+    const m = form.dataset;
+    const fields = $$('input, select, textarea', form).filter((el) => el.name);
+    const summary = $('.form-summary', form);
+    const status = $('.form-status', form);
+    const MAX_FILE = 5 * 1024 * 1024;
+
+    const check = (el) => {
+      const val = el.type === 'checkbox' ? el.checked : el.value.trim();
+      let msg = '';
+      if (el.required && !val) {
+        msg = el.type === 'checkbox' ? m.msgConsent : el.type === 'file' ? m.msgFile : m.msgRequired;
+      } else if (val && el.type === 'email' && !/^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(val)) {
+        msg = m.msgEmail;
+      } else if (val && el.type === 'tel' && (/[^\d\s()+-]/.test(val) || val.replace(/\D/g, '').length < 10)) {
+        msg = m.msgPhone;
+      } else if (el.type === 'file' && el.files && el.files.length) {
+        const f = el.files[0];
+        if (!/\.(pdf|docx?)$/i.test(f.name)) msg = m.msgFileType;
+        else if (f.size > MAX_FILE) msg = m.msgFileSize;
+      }
+      const err = document.getElementById(`${el.id}-err`);
+      if (err) { err.textContent = msg; err.hidden = !msg; }
+      if (msg) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid');
+      return !msg;
+    };
+
+    fields.forEach((el) => {
+      const evt = (el.type === 'checkbox' || el.type === 'file' || el.tagName === 'SELECT') ? 'change' : 'blur';
+      el.addEventListener(evt, () => { if (el.value || el.checked || el.hasAttribute('aria-invalid')) check(el); });
+      el.addEventListener('input', () => { if (el.hasAttribute('aria-invalid')) check(el); });
+    });
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const bad = fields.filter((el) => !check(el));
+      status.hidden = true;
+      if (bad.length) {
+        summary.textContent = m.msgSummary.replace('{n}', String(bad.length));
+        summary.hidden = false;
+        bad[0].focus();
+        return;
+      }
+      summary.hidden = true;
+      status.textContent = m.msgPending;
+      status.hidden = false;
+      status.focus();
+    });
+  });
+
   /* ---------- Referans araması ---------- */
   const refBox = $('[data-ref-search]');
   if (refBox) {
