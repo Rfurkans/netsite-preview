@@ -138,8 +138,6 @@
 
     dots.forEach((d, n) => d.addEventListener('click', () => { show(n); start(); }));
     pauseBtn.addEventListener('click', () => { paused = !paused; syncPause(); start(); });
-    slider.addEventListener('mouseenter', stop);
-    slider.addEventListener('mouseleave', start);
     slider.addEventListener('focusin', stop);
     slider.addEventListener('focusout', (e) => { if (!slider.contains(e.relatedTarget)) start(); });
     document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
@@ -245,6 +243,26 @@
       status.focus();
     });
   });
+
+  /* ---------- Sertifika sayfası: belge görselini büyütme ----------
+     JS yoksa bağlantı görseli doğrudan açar; varsa <dialog> içinde gösterir (Esc ile kapanır). */
+  const lightbox = $('dialog.lightbox');
+  if (lightbox && typeof lightbox.showModal === 'function') {
+    const lbImg = $('.lightbox-img', lightbox);
+    let opener = null;
+    $$('[data-lightbox]').forEach((a) => a.addEventListener('click', (e) => {
+      e.preventDefault();
+      opener = a;
+      const thumb = $('img', a);
+      lbImg.src = a.getAttribute('href');
+      lbImg.alt = thumb ? thumb.alt : '';
+      lightbox.showModal();
+      $('.lightbox-close', lightbox).focus();
+    }));
+    $('.lightbox-close', lightbox).addEventListener('click', () => lightbox.close());
+    lightbox.addEventListener('click', (e) => { if (e.target === lightbox) lightbox.close(); });
+    lightbox.addEventListener('close', () => { lbImg.removeAttribute('src'); if (opener) opener.focus(); });
+  }
 
   /* ---------- Referans araması ---------- */
   const refBox = $('[data-ref-search]');
